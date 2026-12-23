@@ -7,7 +7,7 @@
 
 
 ## 公開URL（どこにアクセスすれば使えるか）
-- https://github.com/ea356/Warehouse-work-app.git
+- https://warehouse-work-app-507155eb4041.herokuapp.com
 
 
 ## 使い方（登録から利用まで、どんな流れで操作するか）
@@ -28,7 +28,7 @@
 - 倉庫作業の結果を入力し、データベースのデータを更新する
 
 ### 技術構成 
-- 画面：フロントエンド
+- 画面：フロントエンド　HTML、CSS、JavaScript
 - API：REST API（JSON）
 - データベース：PostgreSQL
 
