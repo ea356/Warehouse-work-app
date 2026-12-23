@@ -4,6 +4,7 @@ import { createAuthRouter, createPublicAuthRouter, createSession, requireAdmin, 
 import { getDashboard } from './dashboard.js';
 import { listHistory } from './history.js';
 import { HttpError } from './http-error.js';
+import { requireHttps, securityHeaders } from './security.js';
 import { createOrdersRouter } from './orders-router.js';
 import { listProducts } from './orders.js';
 import { listUsers, updateUser } from './users.js';
@@ -35,7 +36,11 @@ export function createApp({ pool, sessionSecret, production = false, today }) {
   const app = express();
   app.disable('x-powered-by');
   // 公開環境では、Herokuの中継サーバーが伝える接続情報(HTTPSかどうか)を使う
-  if (production) app.set('trust proxy', 1);
+  if (production) {
+    app.set('trust proxy', 1);
+    app.use(requireHttps);
+  }
+  app.use(securityHeaders);
 
   const api = Router();
   api.use((req, res, next) => {
@@ -64,6 +69,7 @@ export function createApp({ pool, sessionSecret, production = false, today }) {
 
   app.use('/api', api);
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+  app.use((req, res) => res.status(404).type('text').send('ページが見つかりません。'));
 
   // 内部の情報は画面に返さない
   app.use((error, req, res, next) => {

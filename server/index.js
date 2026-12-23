@@ -1,9 +1,9 @@
 import { createApp } from './app.js';
 import { createPool } from './db.js';
 
+const production = process.env.NODE_ENV === 'production';
 const pool = createPool(process.env.DATABASE_URL);
 const port = Number(process.env.PORT) || 3000;
-const production = process.env.NODE_ENV === 'production';
 // 開発中は自分のPCからだけ接続できる
 const host = production ? '0.0.0.0' : '127.0.0.1';
 

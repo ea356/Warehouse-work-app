@@ -41,11 +41,13 @@ export async function startTestServer(options = {}) {
             ...headers,
           },
           body: body === undefined ? undefined : JSON.stringify(body),
+          redirect: 'manual',
         });
         const setCookie = res.headers.getSetCookie()[0];
         if (setCookie) client.cookie = setCookie.split(';')[0];
         const text = await res.text();
-        return { status: res.status, body: text ? JSON.parse(text) : null, setCookie, headers: res.headers };
+        const isJson = res.headers.get('content-type')?.includes('application/json');
+        return { status: res.status, body: text && isJson ? JSON.parse(text) : text || null, setCookie, headers: res.headers };
       },
     };
     return client;

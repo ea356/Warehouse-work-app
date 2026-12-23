@@ -116,6 +116,7 @@ test('公開環境では、HTTPSの場合だけSecure付きのCookieを送る', 
     await createAdmin(production.pool, ADMIN);
     const client = production.createClient();
     const http = await client.request('POST', '/api/auth/login', ADMIN, { 'X-Forwarded-Proto': 'http' });
+    assert.equal(http.status, 308, 'HTTPのままではログインを処理せず、HTTPSへ移す');
     assert.equal(http.setCookie, undefined);
     const https = await client.request('POST', '/api/auth/login', ADMIN, { 'X-Forwarded-Proto': 'https' });
     assert.match(https.setCookie, /; Secure/);
