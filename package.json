@@ -1,0 +1,25 @@
+{
+  "name": "warehouse-work-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "倉庫作業管理アプリ",
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "test": "node --env-file-if-exists=.env --test \"test/**/*.test.js\"",
+    "admin:create": "node --env-file-if-exists=.env scripts/create-admin.js",
+    "password:reset": "node --env-file-if-exists=.env scripts/reset-password.js"
+  },
+  "dependencies": {
+    "connect-pg-simple": "^10.0.0",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "pg": "^8.23.1"
+  }
+}

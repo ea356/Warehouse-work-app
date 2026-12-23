@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>出荷データ | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/orders.js"></script>
+</head>
+<body>
+  <main class="wide">
+    <div id="message" role="alert"></div>
+    <div id="content" hidden>
+      <div class="title-row">
+        <h1>出荷データ</h1>
+        <button id="create" type="button">新規登録</button>
+      </div>
+      <form id="filter" class="panel toolbar">
+        <div><label for="from">出荷日(開始)</label><input id="from" name="from" type="date"></div>
+        <div><label for="to">出荷日(終了)</label><input id="to" name="to" type="date"></div>
+        <div>
+          <label for="status">ステータス</label>
+          <select id="status" name="status">
+            <option value="">すべて</option>
+            <option>受注済</option><option>出荷作業中</option><option>配送中</option><option>配送済</option>
+          </select>
+        </div>
+        <div class="grow"><label for="q">注文番号・顧客名・製品</label><input id="q" name="q" type="search" maxlength="100"></div>
+        <div>
+          <label for="deleted">表示</label>
+          <select id="deleted" name="deleted"><option value="">登録中</option><option value="true">削除済み</option></select>
+        </div>
+        <button>検索</button>
+      </form>
+      <div class="bulk-bar">
+        <span id="selected" aria-live="polite"></span>
+        <button id="bulk-edit" type="button" class="secondary">出荷日を一括修正</button>
+        <button id="bulk-delete" type="button" class="danger">一括削除</button>
+        <button id="bulk-restore" type="button" class="secondary">元に戻す</button>
+      </div>
+      <div class="panel table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><label class="check"><input id="select-all" type="checkbox" aria-label="このページをすべて選択"></label></th>
+              <th>注文番号</th><th>ステータス</th><th>出荷日</th><th>顧客名</th><th>製品</th><th class="number">注文数</th>
+              <th>納品先</th><th class="number">単価</th><th class="number">金額</th><th class="actions">操作</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="pager" class="pager"></div>
+
+      <dialog id="order-dialog" aria-labelledby="order-title">
+        <form>
+          <h2 id="order-title"></h2>
+          <p class="message error" role="alert" hidden></p>
+          <div><label for="shipDate">出荷日</label><input id="shipDate" name="shipDate" type="date" min="2000-01-01" max="2099-12-31" required></div>
+          <div><label for="customerName">顧客名</label><input id="customerName" name="customerName" maxlength="100" required></div>
+          <div><label for="productCode">製品</label><select id="productCode" name="productCode" required></select></div>
+          <div><label for="quantity">注文数</label><input id="quantity" name="quantity" type="number" min="1" max="9999999" step="1" required></div>
+          <div><label for="prefecture">納品先の都道府県</label><select id="prefecture" name="prefecture" required></select></div>
+          <p class="hint">注文番号、単価、金額は自動で設定されます。</p>
+          <div class="dialog-actions"><button type="button" class="secondary" data-close>キャンセル</button><button type="submit">保存</button></div>
+        </form>
+      </dialog>
+      <dialog id="bulk-dialog" aria-labelledby="bulk-title">
+        <form>
+          <h2 id="bulk-title"></h2>
+          <p class="message error" role="alert" hidden></p>
+          <div><label for="bulkShipDate">新しい出荷日</label><input id="bulkShipDate" name="shipDate" type="date" min="2000-01-01" max="2099-12-31" required></div>
+          <div class="dialog-actions"><button type="button" class="secondary" data-close>キャンセル</button><button type="submit">変更する</button></div>
+        </form>
+      </dialog>
+    </div>
+  </main>
+</body>
+</html>

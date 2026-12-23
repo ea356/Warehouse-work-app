@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ダッシュボード | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <script type="module" src="/js/home.js"></script>
+</head>
+<body>
+  <main class="wide">
+    <div id="message" role="alert"></div>
+    <div id="content" hidden>
+      <div class="title-row">
+        <h1>ダッシュボード</h1>
+        <span id="updated" class="hint"></span>
+      </div>
+      <form id="range" class="panel toolbar">
+        <div><label for="from">出荷日(開始)</label><input id="from" name="from" type="date" required></div>
+        <div><label for="to">出荷日(終了)</label><input id="to" name="to" type="date" required></div>
+        <button>表示</button>
+        <button id="default-range" type="button" class="secondary">今日から3日分</button>
+        <p id="range-note" class="hint"></p>
+      </form>
+
+      <details id="overdue" class="panel alert" hidden>
+        <summary>
+          <span class="status-icon" aria-hidden="true">!</span>
+          <strong id="overdue-title"></strong>
+          <span class="hint">出荷日を過ぎても「受注済」か「出荷作業中」のままです(全期間が対象)</span>
+          <span class="toggle">一覧を表示</span>
+        </summary>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>注文番号</th><th>出荷日</th><th>顧客名</th><th>製品</th><th class="number">数量</th><th>ステータス</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="overdue-more" class="hint"></p>
+      </details>
+
+      <div class="summary">
+        <section class="panel progress" aria-labelledby="progress-title">
+          <h2 id="progress-title">進捗率</h2>
+          <p class="hero"><span id="progress-value"></span><span class="unit">%</span></p>
+          <div class="meter" id="progress-meter" role="meter" aria-labelledby="progress-title" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+          <p id="progress-detail" class="hint"></p>
+        </section>
+        <section class="panel" aria-labelledby="status-title">
+          <h2 id="status-title">ステータス別の件数</h2>
+          <div id="status-bar" class="segments"></div>
+          <ul id="status-tiles" class="tiles"></ul>
+        </section>
+      </div>
+
+      <section class="block" aria-labelledby="days-title">
+        <h2 id="days-title">出荷日ごとの状況</h2>
+        <div class="panel table-wrap">
+          <table>
+            <thead>
+              <tr id="days-head"></tr>
+            </thead>
+            <tbody id="days"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="products-title">
+        <h2 id="products-title">製品ごとの未出荷数量と在庫</h2>
+        <p class="hint">表示期間の「受注済」と「出荷作業中」の数量を合計し、在庫数と比べています。</p>
+        <div class="panel table-wrap">
+          <table>
+            <thead>
+              <tr><th>判定</th><th>製品</th><th>棚番号</th><th class="number">未出荷の数量</th><th class="number">在庫数</th><th class="number">不足数</th></tr>
+            </thead>
+            <tbody id="products"></tbody>
+          </table>
+        </div>
+      </section>
+      <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+    </div>
+  </main>
+</body>
+</html>

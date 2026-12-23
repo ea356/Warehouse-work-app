@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSV取込 | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/import.js"></script>
+</head>
+<body>
+  <main class="wide">
+    <div id="message" role="alert"></div>
+    <div id="content" hidden>
+      <h1>CSV取込</h1>
+      <form class="panel toolbar">
+        <div class="grow">
+          <label for="file">CSVファイル</label>
+          <input id="file" name="file" type="file" accept=".csv,text/csv" required>
+        </div>
+        <button>内容を確認</button>
+      </form>
+      <details class="panel">
+        <summary>CSVの形式</summary>
+        <ul>
+          <li>文字コードはUTF-8、1MB、1,000行まで</li>
+          <li>1行目の見出し: 注文番号、出荷日、顧客名、製品番号、製品名、注文数、納品先&#x3000;都道府県、納品ステータス、販売単価、販売金額</li>
+          <li>「納品先&#x3000;都道府県」の間は全角スペース</li>
+          <li>注文番号が空欄の行には、番号を自動で付けます</li>
+          <li>1行でもエラーがあると、全件を取り込みません</li>
+        </ul>
+      </details>
+      <section id="preview" hidden>
+        <div class="title-row">
+          <h2 id="summary"></h2>
+          <button id="import" type="button"></button>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead><tr></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

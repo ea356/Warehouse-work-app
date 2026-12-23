@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>作業リスト | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/work-list.css">
+  <script type="module" src="/js/work-list.js"></script>
+</head>
+<body>
+  <main class="wide">
+    <div id="message" role="alert"></div>
+    <div id="content" hidden>
+      <p class="back no-print"><a href="/work-lists.html">← 作業リスト一覧</a></p>
+      <div class="title-row">
+        <h1 id="title"></h1>
+        <div class="list-actions no-print">
+          <button id="print" type="button" class="secondary">印刷</button>
+          <button id="delete" type="button" class="danger" hidden>削除</button>
+          <button id="start" type="button" hidden>作業を開始</button>
+          <button id="ship" type="button" hidden>配送中にする</button>
+        </div>
+      </div>
+      <p id="summary" class="summary-line"></p>
+      <div class="meter" role="progressbar" aria-labelledby="summary" aria-valuemin="0"><div></div></div>
+      <section id="shortages" class="panel warning-box" hidden>
+        <h2><span class="status-icon" aria-hidden="true">!</span>在庫が足りない製品があります</h2>
+        <ul></ul>
+      </section>
+      <p id="guide" class="hint no-print"></p>
+      <ol id="items" class="items"></ol>
+    </div>
+  </main>
+</body>
+</html>

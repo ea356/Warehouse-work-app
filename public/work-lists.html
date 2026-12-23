@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>作業リスト | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/work-list.css">
+  <script type="module" src="/js/work-lists.js"></script>
+</head>
+<body>
+  <main class="wide">
+    <div id="message" role="alert"></div>
+    <div id="content" hidden>
+      <h1>作業リスト</h1>
+      <section id="create" class="panel block-gap" aria-labelledby="create-title" hidden>
+        <h2 id="create-title">作業リストの作成</h2>
+        <p class="hint">「受注済」で、まだ作業リストに入っていないデータがある出荷日です。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>出荷日</th><th class="number">件数</th><th class="actions">操作</th></tr></thead>
+            <tbody id="candidates"></tbody>
+          </table>
+        </div>
+      </section>
+      <div class="tabs" role="tablist" aria-label="表示する作業リスト">
+        <button type="button" role="tab" data-status="open" aria-selected="true">未完了</button>
+        <button type="button" role="tab" data-status="done" aria-selected="false">完了(最新100件)</button>
+      </div>
+      <div class="panel table-wrap">
+        <table>
+          <thead><tr><th>出荷日</th><th>リスト</th><th>状態</th><th>進み具合</th><th class="actions">操作</th></tr></thead>
+          <tbody id="lists"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

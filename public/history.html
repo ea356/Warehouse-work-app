@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>変更履歴 | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/history.js"></script>
+</head>
+<body>
+  <main class="wide">
+    <div id="message" role="alert"></div>
+    <div id="content" hidden>
+      <h1>変更履歴</h1>
+      <div class="panel table-wrap">
+        <table>
+          <thead><tr><th>日時</th><th>操作した人</th><th>操作</th><th>対象</th><th>変更内容</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="pager" class="pager"></div>
+    </div>
+  </main>
+</body>
+</html>

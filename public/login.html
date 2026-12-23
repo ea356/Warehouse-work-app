@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ログイン | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/login.js"></script>
+</head>
+<body>
+  <main class="auth">
+    <p class="app-name">倉庫作業管理</p>
+    <div class="panel">
+      <h1>ログイン</h1>
+      <div id="message" role="alert"></div>
+      <form method="post">
+        <div>
+          <label for="email">メールアドレス</label>
+          <input id="email" name="email" type="email" autocomplete="username" maxlength="254" required>
+        </div>
+        <div>
+          <label for="password">パスワード</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        </div>
+        <button>ログイン</button>
+      </form>
+      <p><a href="/register.html">アカウントを登録する</a></p>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>アカウント登録 | 倉庫作業管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/register.js"></script>
+</head>
+<body>
+  <main class="auth">
+    <p class="app-name">倉庫作業管理</p>
+    <div class="panel">
+      <h1>アカウント登録</h1>
+      <div id="message" role="alert"></div>
+      <form method="post">
+        <div>
+          <label for="name">氏名</label>
+          <input id="name" name="name" autocomplete="name" maxlength="50" required>
+        </div>
+        <div>
+          <label for="email">メールアドレス</label>
+          <input id="email" name="email" type="email" autocomplete="username" maxlength="254" required>
+        </div>
+        <div>
+          <label for="password">パスワード</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-hint" required>
+          <p class="hint" id="password-hint">12文字以上。他のサービスと同じものは使わないでください。</p>
+        </div>
+        <div>
+          <label for="password-confirm">パスワード(確認)</label>
+          <input id="password-confirm" name="passwordConfirm" type="password" autocomplete="new-password" maxlength="128" required>
+        </div>
+        <button>登録する</button>
+      </form>
+      <p><a href="/login.html">ログイン画面へ</a></p>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,73 @@
+/* ステータスは順番のある段階なので、青1色の濃淡で表す(薄い=受注済 → 濃い=配送済) */
+:root {
+  --stage-1: #84b9f3;
+  --stage-2: #338ced;
+  --stage-3: #1b64be;
+  --stage-4: #0e3d7e;
+  --meter-fill: #257de0;
+  --meter-track: #cce3fd;
+  --critical: #dc3c3d;
+  --critical-text: #b3261e;
+  --good-text: #006c10;
+}
+.block { margin-top: 2rem; }
+.block > h2 { margin-bottom: .5rem; }
+.block > .hint { margin: -.25rem 0 .75rem; }
+.panel h2 { margin-bottom: .75rem; font-size: 1rem; color: var(--muted); }
+#range-note { flex-basis: 100%; margin: 0; }
+
+.summary { display: grid; grid-template-columns: minmax(240px, 1fr) 3fr; gap: 1rem; }
+@media (max-width: 760px) { .summary { grid-template-columns: 1fr; } }
+.hero { margin: 0; font-size: 56px; font-weight: 600; line-height: 1.1; }
+.hero .unit { margin-left: .15rem; font-size: 24px; color: var(--muted); }
+.meter { height: 8px; margin: .75rem 0 .5rem; border-radius: 999px; background: var(--meter-track); overflow: hidden; }
+.meter div { height: 100%; border-radius: 999px; background: var(--meter-fill); }
+.progress .hint { margin: 0; }
+
+/* 1つの全体をステータスごとに分けた帯。部分の間に2pxのすき間を入れる */
+.segments { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--surface); }
+.segments.empty { background: var(--line); }
+.segments.dense { height: 6px; min-width: 120px; }
+.segments span { min-width: 2px; }
+.segments span:hover { filter: brightness(1.15); }
+.segments:focus-visible { outline-offset: 4px; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+@media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tiles li { padding: .25rem 0 0 .75rem; border-left: 1px solid var(--line); }
+.tiles .label { display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .875rem; }
+.tiles .value { font-size: 28px; font-weight: 600; }
+.tiles .value small { margin-left: .2rem; font-size: .875rem; font-weight: 400; color: var(--muted); }
+.swatch { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 2px; }
+
+th .swatch { margin-right: .35rem; vertical-align: 0; }
+tr.today td:first-child { font-weight: 600; }
+.today-label { margin-left: .4rem; padding: 0 .4rem; border-radius: 4px; background: #e3edf2; font-size: .75rem; font-weight: 600; }
+.zero { color: #9aa5b1; }
+
+.alert { margin-bottom: 1rem; border-color: var(--critical); border-left-width: 4px; }
+.alert { padding: 0; }
+.alert summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; min-height: 44px; padding: .75rem 1.25rem; list-style: none; }
+.alert summary::-webkit-details-marker { display: none; }
+.alert summary strong { color: var(--critical-text); font-size: 1.1rem; }
+.alert .toggle { margin-left: auto; color: var(--primary); font-weight: 600; }
+.alert .toggle::after { content: " ▼"; font-size: .7em; }
+.alert[open] .toggle::after { content: " ▲"; }
+.alert .table-wrap { margin: 0 1.25rem 1rem; border: 1px solid var(--line); border-radius: 6px; }
+#overdue-more { margin: -.5rem 1.25rem 1rem; }
+.status-icon {
+  display: inline-grid; place-items: center; flex: none; width: 1.25rem; height: 1.25rem;
+  border-radius: 50%; background: var(--critical); color: #fff; font-size: .8rem; font-weight: 700;
+}
+.status-icon.good { background: transparent; color: var(--good-text); border: 2px solid var(--good-text); }
+.judge { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }
+.judge.short { color: var(--critical-text); }
+.judge.ok { color: var(--good-text); }
+
+.tooltip {
+  position: fixed; z-index: 10; pointer-events: none; padding: .5rem .75rem; border-radius: 6px;
+  background: #1d2733; color: #fff; font-size: .875rem; line-height: 1.5; white-space: nowrap;
+}
+.tooltip .row { display: flex; align-items: center; gap: .5rem; }
+.tooltip .key { width: 12px; height: 3px; border-radius: 2px; }
+.tooltip strong { min-width: 2.5em; text-align: right; }
