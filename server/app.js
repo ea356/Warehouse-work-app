@@ -10,6 +10,7 @@ import { listProducts } from './orders.js';
 import { listUsers, updateUser } from './users.js';
 import { createWorkListsRouter } from './work-lists-router.js';
 import { parseId, parsePage } from './validation.js';
+import { createWeatherService } from './weather.js';
 
 // 他のサイトから、ログイン中の利用者になりすまして変更操作をされるのを防ぐ
 function rejectCrossSite(req, res, next) {
@@ -32,7 +33,7 @@ function createUsersRouter(pool) {
   return router;
 }
 
-export function createApp({ pool, sessionSecret, production = false, today }) {
+export function createApp({ pool, sessionSecret, production = false, today, weather = createWeatherService() }) {
   const app = express();
   app.disable('x-powered-by');
   // 公開環境では、Herokuの中継サーバーが伝える接続情報(HTTPSかどうか)を使う
@@ -60,6 +61,7 @@ export function createApp({ pool, sessionSecret, production = false, today }) {
   api.use(requireLogin(pool));
   api.use('/auth', createAuthRouter());
   api.get('/dashboard', async (req, res) => res.json(await getDashboard(pool, req.query, today?.())));
+  api.get('/weather', async (req, res) => res.json(await weather.get()));
   api.use('/work-lists', createWorkListsRouter(pool));
   api.use('/users', requireAdmin, createUsersRouter(pool));
   api.use('/orders', requireAdmin, createOrdersRouter(pool));

@@ -71,3 +71,11 @@ tr.today td:first-child { font-weight: 600; }
 .tooltip .row { display: flex; align-items: center; gap: .5rem; }
 .tooltip .key { width: 12px; height: 3px; border-radius: 2px; }
 .tooltip strong { min-width: 2.5em; text-align: right; }
+
+/* 各拠点の天気(今日・明日・明後日) */
+.weather { margin: 0 0 1.5rem; }
+.weather > .hint { margin: -.25rem 0 .75rem; }
+.weather th[scope="row"] { color: var(--text); font-size: 1rem; }
+.weather th small { margin-left: .4rem; font-weight: 400; }
+.weather td { font-weight: 600; }
+#weather-note { margin-top: .5rem; }

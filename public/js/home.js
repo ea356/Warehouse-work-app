@@ -152,4 +152,37 @@ form.addEventListener('submit', (event) => {
 });
 $('#default-range').addEventListener('click', () => runAction(form.querySelectorAll('button'), () => load()));
 
-if (await startPage()) await runAction([], () => load());
+// 天気は外部サービスから取るため、ダッシュボードの他の部分とは別に読み込む(失敗しても他に影響しない)
+async function loadWeather() {
+  const tbody = $('#weather');
+  try {
+    const { areas } = await api('GET', '/weather');
+    const published = areas.map(({ publishedAt }) => publishedAt).filter(Boolean).sort().at(-1);
+    const labels = ['今日', '明日', '明後日'];
+    // 見出しに日付を添える(年は省く)
+    labels.forEach((label, index) => {
+      const date = areas.flatMap(({ days }) => days).find((day) => day.label === label)?.date;
+      $('#weather-head').children[index + 1].replaceChildren(
+        document.createTextNode(label), ...(date ? [element('small', { text: formatDay(date).slice(5) })] : []),
+      );
+    });
+    tbody.replaceChildren(...areas.map(({ name, days }) => element('tr', {}, [
+      element('th', { text: name, scope: 'row' }),
+      ...labels.map((label) => {
+        const day = days.find((item) => item.label === label);
+        return day ? element('td', { text: day.telop }) : element('td', { text: '-', className: 'zero' });
+      }),
+    ])));
+    if (published) {
+      const time = new Date(published).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      $('#weather-title').after(element('p', { text: `${time} 発表`, className: 'hint' }));
+    }
+  } catch {
+    tbody.replaceChildren(element('tr', {}, [element('td', { text: '天気を取得できませんでした。', colSpan: 4, className: 'hint' })]));
+  }
+}
+
+if (await startPage()) {
+  loadWeather();
+  await runAction([], () => load());
+}

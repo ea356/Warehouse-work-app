@@ -17,6 +17,17 @@
         <h1>ダッシュボード</h1>
         <span id="updated" class="hint"></span>
       </div>
+      <section class="block weather" aria-labelledby="weather-title">
+        <h2 id="weather-title">各拠点の天気</h2>
+        <div class="panel table-wrap">
+          <table>
+            <thead><tr id="weather-head"><th>拠点</th><th>今日</th><th>明日</th><th>明後日</th></tr></thead>
+            <tbody id="weather"><tr><td colspan="4" class="hint">天気を読み込んでいます…</td></tr></tbody>
+          </table>
+        </div>
+        <p id="weather-note" class="hint">出典: 天気予報 API(livedoor 天気互換) weather.tsukumijima.net(気象庁の予報をもとにしています)。参考情報として表示しています。</p>
+      </section>
+
       <form id="range" class="panel toolbar">
         <div><label for="from">出荷日(開始)</label><input id="from" name="from" type="date" required></div>
         <div><label for="to">出荷日(終了)</label><input id="to" name="to" type="date" required></div>

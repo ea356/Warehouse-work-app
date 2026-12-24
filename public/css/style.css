@@ -89,7 +89,7 @@ label { display: block; font-weight: 600; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .75rem 1rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 th { color: var(--muted); font-size: .875rem; }
-tbody tr:last-child td { border-bottom: 0; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
 td.actions div { display: flex; align-items: center; gap: .5rem; }
 /* 横にスクロールしても、操作ボタンが見えるようにする */
 th.actions, td.actions { position: sticky; right: 0; background: var(--surface); box-shadow: -1px 0 var(--line); }
