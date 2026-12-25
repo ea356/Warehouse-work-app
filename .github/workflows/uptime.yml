@@ -1,0 +1,25 @@
+# 死活監視: 公開中のアプリが動いているか(DBにつながるかも含む)を定期的に確認する。
+# 失敗するとGitHubからメールが届く(GitHubの通知設定で「Actions」の通知を有効にしておく)
+name: 死活監視
+
+on:
+  schedule:
+    # 5分ごと(GitHubが混んでいると遅れることがある)
+    - cron: '*/5 * * * *'
+  # Actions画面から手動でも実行できる
+  workflow_dispatch:
+
+# リポジトリの読み書きは不要
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: /api/health を確認する
+        # 眠っていたアプリの起動や一時的な通信の失敗で誤報が出ないよう、3回まで試す
+        run: |
+          curl --fail --silent --show-error \
+            --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors \
+            https://warehouse-work-app-507155eb4041.herokuapp.com/api/health

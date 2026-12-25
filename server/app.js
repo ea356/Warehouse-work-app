@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import express, { Router } from 'express';
 import { createAuthRouter, createPublicAuthRouter, createSession, requireAdmin, requireLogin } from './auth.js';
 import { getDashboard } from './dashboard.js';
+import { reportError } from './error-monitor.js';
 import { listHistory } from './history.js';
 import { HttpError } from './http-error.js';
 import { requireHttps, securityHeaders } from './security.js';
@@ -73,9 +74,12 @@ export function createApp({ pool, sessionSecret, production = false, today, weat
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
   app.use((req, res) => res.status(404).type('text').send('ページが見つかりません。'));
 
-  // 内部の情報は画面に返さない
+  // 内部の情報は画面に返さない。想定外のエラー(5xx)だけをエラー監視(Rollbar)に送る
   app.use((error, req, res, next) => {
-    if (res.headersSent) return next(error);
+    if (res.headersSent) {
+      reportError(error, req);
+      return next(error);
+    }
     if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
     if (error.status === 413) {
       return res.status(413).json({ error: '送信できるサイズの上限を超えています。CSVは1MBまでです。' });
@@ -84,6 +88,7 @@ export function createApp({ pool, sessionSecret, production = false, today, weat
       return res.status(error.status).json({ error: 'リクエストの内容が正しくありません。' });
     }
     console.error('サーバーエラー:', error.code ?? error.name);
+    reportError(error, req);
     return res.status(500).json({ error: 'サーバーでエラーが発生しました。' });
   });
   return app;
