@@ -98,6 +98,8 @@ npm test
 
 ### ドキュメント
 
-- [docs/design.md](docs/design.md): 画面一覧、DB設計、REST API一覧、権限表
+- [docs/planning.md](docs/planning.md): 企画書(目的、ターゲット、提供価値)
+- [docs/requirements.md](docs/requirements.md): 要件定義書(機能ごとの要件と実装状況)
+- [docs/design.md](docs/design.md): 設計書(画面一覧、DB設計とER図、REST API一覧、権限表)
 - [docs/decisions.md](docs/decisions.md): 技術とセキュリティの決定事項と理由
 - [PROMPT.md](PROMPT.md): 開発に使ったプロンプト(要件)

@@ -24,6 +24,20 @@
 
 ## 3. データベース設計
 
+### ER図
+
+```mermaid
+erDiagram
+  products ||--o{ orders : "製品番号"
+  orders ||--o| work_list_items : "作業リストに入る"
+  work_lists ||--|{ work_list_items : "明細"
+  users ||--o{ work_lists : "作成"
+  users ||--o{ work_list_items : "完了"
+  users ||--o{ history : "操作"
+```
+
+session と login_attempts は、他の表と紐付かないため省略しています。
+
 ### users(アカウント)
 | 項目 | 内容 |
 |---|---|
