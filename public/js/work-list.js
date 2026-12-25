@@ -1,4 +1,7 @@
-import { api, ApiError, element, formatDay, formatNumber, runAction, showMessage, startPage } from './common.js';
+import {
+  api, ApiError, element, formatDay, formatNumber, LIST_STATUS, LIST_STATUS_LABELS, ORDER_STATUS_LABELS, ROLE,
+  runAction, showMessage, startPage,
+} from './common.js';
 
 const $ = (selector) => document.querySelector(selector);
 const id = new URLSearchParams(location.search).get('id');
@@ -6,9 +9,9 @@ let user;
 let list;
 
 const GUIDES = {
-  未着手: '「作業を開始」を押すと、この作業リストのデータが「出荷作業中」になります。',
-  作業中: '棚から製品を取り出したら、製品番号と数量を入力して「照合して完了」を押してください。',
-  完了: 'この作業リストの出荷作業は完了しています。',
+  [LIST_STATUS.NOT_STARTED]: '「作業を開始」を押すと、この作業リストのデータが「出荷作業中」になります。',
+  [LIST_STATUS.IN_PROGRESS]: '棚から製品を取り出したら、製品番号と数量を入力して「照合して完了」を押してください。',
+  [LIST_STATUS.COMPLETED]: 'この作業リストの出荷作業は完了しています。',
 };
 
 function itemForm(item) {
@@ -58,7 +61,7 @@ function doneLabel(item) {
     element('span', { text: '✓ 完了' }),
     element('span', { className: 'meta', text: `${item.completedBy ?? ''} ${time}` }),
   ]);
-  if (list.status === '作業中') {
+  if (list.status === LIST_STATUS.IN_PROGRESS) {
     const undo = element('button', { text: '取り消す', type: 'button', className: 'secondary', ariaLabel: `${item.orderNumber}の完了を取り消す` });
     undo.addEventListener('click', () => {
       if (!window.confirm(`${item.orderNumber}の完了を取り消します。`)) return;
@@ -74,9 +77,9 @@ function doneLabel(item) {
 
 function createItem(item) {
   const done = Boolean(item.completedAt);
-  let action = element('span', { className: 'meta', text: item.status });
+  let action = element('span', { className: 'meta', text: ORDER_STATUS_LABELS[item.status] });
   if (done) action = doneLabel(item);
-  else if (list.status === '作業中') action = itemForm(item);
+  else if (list.status === LIST_STATUS.IN_PROGRESS) action = itemForm(item);
   return element('li', { className: `item${done ? ' done' : ''}` }, [
     element('div', { className: 'shelf' }, [element('small', { text: '棚番号' }), document.createTextNode(item.shelfCode)]),
     element('div', { className: 'what' }, [
@@ -93,14 +96,14 @@ async function load() {
   const title = `作業リスト${list.id}(${formatDay(list.shipDate)})`;
   document.title = `${title} | 倉庫作業管理`;
   $('#title').textContent = title;
-  $('#summary').textContent = `${list.status} ・ ${list.completed} / ${list.total}件 完了`;
+  $('#summary').textContent = `${LIST_STATUS_LABELS[list.status]} ・ ${list.completed} / ${list.total}件 完了`;
   $('.meter').setAttribute('aria-valuemax', list.total);
   $('.meter').setAttribute('aria-valuenow', list.completed);
   $('.meter div').style.width = `${list.total === 0 ? 0 : (list.completed / list.total) * 100}%`;
   $('#guide').textContent = GUIDES[list.status];
-  $('#start').hidden = list.status !== '未着手';
-  $('#delete').hidden = !(list.status === '未着手' && user.role === 'admin');
-  $('#ship').hidden = list.status !== '作業中';
+  $('#start').hidden = list.status !== LIST_STATUS.NOT_STARTED;
+  $('#delete').hidden = !(list.status === LIST_STATUS.NOT_STARTED && user.role === ROLE.ADMIN);
+  $('#ship').hidden = list.status !== LIST_STATUS.IN_PROGRESS;
   $('#ship').disabled = list.completed < list.total;
   $('#shortages').hidden = list.shortages.length === 0;
   $('#shortages ul').replaceChildren(...list.shortages.map((s) => element('li', {

@@ -3,6 +3,7 @@ import { withTransaction } from './db.js';
 import { diff, recordHistory } from './history.js';
 import { HttpError } from './http-error.js';
 import { hashPassword, verifyPassword } from './password.js';
+import { ROLE, USER_STATUS } from './statuses.js';
 import { isPlainText } from './validation.js';
 
 const MAX_ATTEMPTS = 5;
@@ -43,11 +44,11 @@ async function insertUser(pool, input, role, status) {
 
 // 登録済みのメールアドレスでも結果を区別しない(呼び出し元にも知らせない)
 export async function registerWorker(pool, input) {
-  await insertUser(pool, input, 'worker', 'pending');
+  await insertUser(pool, input, ROLE.WORKER, USER_STATUS.PENDING);
 }
 
 export async function createAdmin(pool, input) {
-  if (!await insertUser(pool, input, 'admin', 'active')) {
+  if (!await insertUser(pool, input, ROLE.ADMIN, USER_STATUS.ACTIVE)) {
     throw new HttpError(409, 'このメールアドレスは登録済みです。');
   }
 }
@@ -99,21 +100,21 @@ export async function authenticate(pool, input) {
   if (!user || !matched) throw new HttpError(401, 'メールアドレスまたはパスワードが違います。');
 
   await pool.query('DELETE FROM login_attempts WHERE email_hash = $1', [emailHash]);
-  if (user.status === 'pending') throw new HttpError(403, '管理者の承認待ちです。承認後にログインできます。');
-  if (user.status !== 'active') throw new HttpError(403, 'このアカウントは停止されています。管理者に連絡してください。');
+  if (user.status === USER_STATUS.PENDING) throw new HttpError(403, '管理者の承認待ちです。承認後にログインできます。');
+  if (user.status !== USER_STATUS.ACTIVE) throw new HttpError(403, 'このアカウントは停止されています。管理者に連絡してください。');
   return user.id;
 }
 
 export async function findActiveUser(pool, id) {
   const { rows: [user] } = await pool.query(
-    `SELECT id, name, email, role FROM users WHERE id = $1 AND status = 'active'`, [id],
+    'SELECT id, name, email, role FROM users WHERE id = $1 AND status = $2', [id, USER_STATUS.ACTIVE],
   );
   return user ?? null;
 }
 
 export async function listUsers(pool) {
   const { rows } = await pool.query(
-    `SELECT ${PUBLIC_COLUMNS} FROM users ORDER BY status <> 'pending', id`,
+    `SELECT ${PUBLIC_COLUMNS} FROM users ORDER BY status <> $1, id`, [USER_STATUS.PENDING],
   );
   return rows;
 }
@@ -121,8 +122,9 @@ export async function listUsers(pool) {
 export async function updateUser(pool, actor, id, input) {
   const { role, status } = input ?? {};
   if ((role === undefined) === (status === undefined)
-    || (role !== undefined && !['admin', 'worker'].includes(role))
-    || (status !== undefined && !['active', 'suspended'].includes(status))) {
+    || (role !== undefined && !Object.values(ROLE).includes(role))
+    // 「承認待ち」へは戻せない(承認か、停止のどちらか)
+    || (status !== undefined && ![USER_STATUS.ACTIVE, USER_STATUS.SUSPENDED].includes(status))) {
     throw new HttpError(400, '変更内容が正しくありません。');
   }
   return withTransaction(pool, async (client) => {
@@ -130,7 +132,7 @@ export async function updateUser(pool, actor, id, input) {
     await client.query('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
     const { rows: [user] } = await client.query('SELECT name, role, status FROM users WHERE id = $1', [id]);
     if (!user) throw new HttpError(404, 'アカウントが見つかりません。');
-    if (role !== undefined && user.status !== 'active') {
+    if (role !== undefined && user.status !== USER_STATUS.ACTIVE) {
       throw new HttpError(409, '権限を変更できるのは、利用中のアカウントだけです。');
     }
     const { rows: [updated] } = await client.query(
@@ -138,10 +140,10 @@ export async function updateUser(pool, actor, id, input) {
       [id, role ?? user.role, status ?? user.status],
     );
     const { rows: [admins] } = await client.query(
-      `SELECT count(*)::int AS count FROM users WHERE role = 'admin' AND status = 'active'`,
+      'SELECT count(*)::int AS count FROM users WHERE role = $1 AND status = $2', [ROLE.ADMIN, USER_STATUS.ACTIVE],
     );
     if (admins.count === 0) throw new HttpError(409, '最後の管理者は、停止も権限の変更もできません。');
-    if (updated.status === 'suspended') {
+    if (updated.status === USER_STATUS.SUSPENDED) {
       await client.query(`DELETE FROM session WHERE sess->>'userId' = $1`, [String(id)]);
     }
     const changes = diff(user, updated, ['role', 'status']);

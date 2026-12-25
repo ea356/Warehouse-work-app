@@ -12,7 +12,7 @@ test('サンプルデータの件数がCSVと一致する', async () => {
   assert.deepEqual(await seedSampleData(db.pool), { products: 10, orders: 44, workLists: 3 });
   const { rows } = await db.pool.query('SELECT status, count(*)::int AS count FROM orders GROUP BY status');
   assert.deepEqual(Object.fromEntries(rows.map((r) => [r.status, r.count])), {
-    受注済: 19, 出荷作業中: 5, 配送中: 6, 配送済: 14,
+    ordered: 19, picking: 5, in_transit: 6, delivered: 14,
   });
   const { rows: [first] } = await db.pool.query(`SELECT * FROM orders WHERE order_number = 'ORD-000001'`);
   assert.equal(first.ship_date, '2026-12-02');

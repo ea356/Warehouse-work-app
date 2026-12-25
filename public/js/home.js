@@ -1,8 +1,12 @@
-import { api, element, formatDay, formatNumber, runAction, startPage } from './common.js';
+import {
+  api, element, formatDay, formatNumber, ORDER_STATUS, ORDER_STATUS_LABELS, runAction, startPage,
+} from './common.js';
 
+// [ステータス, 表示名, 色]
 const STAGES = [
-  ['受注済', 'var(--stage-1)'], ['出荷作業中', 'var(--stage-2)'], ['配送中', 'var(--stage-3)'], ['配送済', 'var(--stage-4)'],
-];
+  [ORDER_STATUS.ORDERED, 'var(--stage-1)'], [ORDER_STATUS.PICKING, 'var(--stage-2)'],
+  [ORDER_STATUS.IN_TRANSIT, 'var(--stage-3)'], [ORDER_STATUS.DELIVERED, 'var(--stage-4)'],
+].map(([status, color]) => [status, ORDER_STATUS_LABELS[status], color]);
 const $ = (selector) => document.querySelector(selector);
 const form = $('#range');
 const tooltip = $('#tooltip');
@@ -34,7 +38,7 @@ const hideTooltip = () => { tooltip.hidden = true; };
 
 // ステータスごとに分けた帯。読み上げ用の説明も付ける
 function segmentBar({ counts, total }, { dense = false, label }) {
-  const parts = STAGES.map(([name, color]) => [name, color, counts[name], total]);
+  const parts = STAGES.map(([status, label, color]) => [label, color, counts[status], total]);
   const bar = element('div', { className: `segments${dense ? ' dense' : ''}${total === 0 ? ' empty' : ''}`, tabIndex: 0 });
   bar.setAttribute('role', 'img');
   bar.setAttribute('aria-label', `${label}: ${parts.map(([name, , value]) => `${name}${value}件`).join('、')}`);
@@ -62,10 +66,10 @@ function showSummary(summary) {
   $('#progress-meter div').style.width = `${value}%`;
   $('#progress-detail').textContent = `全${formatNumber(summary.total)}件のうち、出荷済み(配送中＋配送済)は${formatNumber(summary.shipped)}件`;
   $('#status-bar').replaceWith(Object.assign(segmentBar(summary, { label: 'ステータス別の件数' }), { id: 'status-bar' }));
-  $('#status-tiles').replaceChildren(...STAGES.map(([name, color]) => element('li', {}, [
-    element('div', { className: 'label' }, [swatch(color), element('span', { text: name })]),
+  $('#status-tiles').replaceChildren(...STAGES.map(([status, label, color]) => element('li', {}, [
+    element('div', { className: 'label' }, [swatch(color), element('span', { text: label })]),
     element('div', { className: 'value' }, [
-      document.createTextNode(formatNumber(summary.counts[name])), element('small', { text: '件' }),
+      document.createTextNode(formatNumber(summary.counts[status])), element('small', { text: '件' }),
     ]),
   ])));
 }
@@ -80,7 +84,7 @@ function showDays(days, today) {
     if (day.date === today) dateCell.append(element('span', { text: '今日', className: 'today-label' }));
     return element('tr', { className: day.date === today ? 'today' : '' }, [
       dateCell,
-      ...STAGES.map(([name]) => count(day.counts[name])),
+      ...STAGES.map(([status]) => count(day.counts[status])),
       count(day.total),
       element('td', { text: `${percent(day)}%`, className: 'number' }),
       element('td', {}, [segmentBar(day, { dense: true, label: `${formatDay(day.date)}の内訳` })]),
@@ -119,7 +123,7 @@ function showOverdue({ count: total, orders }) {
     element('td', { text: order.customerName }),
     element('td', { text: order.productName }),
     element('td', { text: formatNumber(order.quantity), className: 'number' }),
-    element('td', { text: order.status }),
+    element('td', { text: ORDER_STATUS_LABELS[order.status] }),
   ])));
   $('#overdue-more').textContent = total > orders.length ? `出荷日の古い順に${orders.length}件を表示しています。` : '';
 }
@@ -141,7 +145,7 @@ async function load(range) {
 
 $('#days-head').replaceChildren(
   element('th', { text: '出荷日' }),
-  ...STAGES.map(([name, color]) => element('th', { className: 'number' }, [swatch(color), document.createTextNode(name)])),
+  ...STAGES.map(([, label, color]) => element('th', { className: 'number' }, [swatch(color), document.createTextNode(label)])),
   element('th', { text: '合計', className: 'number' }),
   element('th', { text: '進捗率', className: 'number' }),
   element('th', { text: '内訳' }),

@@ -38,7 +38,7 @@ test('検索、絞り込み、ページ分け', async () => {
   const all = await search();
   assert.equal(all.total, 44);
   assert.equal(all.orders.length, 44);
-  assert.equal((await search({ status: '受注済' })).total, 19);
+  assert.equal((await search({ status: 'ordered' })).total, 19);
   assert.equal((await search({ from: '2026-12-07', to: '2026-12-07' })).total, 5);
   assert.equal((await search({ q: 'ord-000001' })).total, 1);
   assert.equal((await search({ q: '%' })).total, 0, '記号を特別扱いしない');
@@ -51,12 +51,12 @@ test('検索、絞り込み、ページ分け', async () => {
 
 test('個別に登録すると、番号、単価、金額、ステータスをサーバーが決める', async () => {
   const res = await admin.request('POST', '/api/orders', {
-    ...INPUT, orderNumber: 'ORD-999999', unitPrice: 1, amount: 1, status: '配送済',
+    ...INPUT, orderNumber: 'ORD-999999', unitPrice: 1, amount: 1, status: 'delivered',
   });
   assert.equal(res.status, 201);
   const { order } = res.body;
   assert.equal(order.orderNumber, 'ORD-000045');
-  assert.deepEqual([order.unitPrice, order.amount, order.status], [120, 360, '受注済']);
+  assert.deepEqual([order.unitPrice, order.amount, order.status], [120, 360, 'ordered']);
   const [entry] = await history();
   assert.deepEqual([entry.userName, entry.action, entry.target], ['管理者', 'order.create', 'ORD-000045']);
 });

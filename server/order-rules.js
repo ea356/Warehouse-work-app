@@ -1,7 +1,6 @@
 import { HttpError } from './http-error.js';
+import { orderStatusFromLabel } from './statuses.js';
 import { isPlainText } from './validation.js';
-
-export const STATUSES = ['受注済', '出荷作業中', '配送中', '配送済'];
 
 export const ORDER_HEADERS = [
   '注文番号', '出荷日', '顧客名', '製品番号', '製品名', '注文数',
@@ -65,6 +64,7 @@ export function checkOrderRecord(record, products) {
   const quantity = parseInteger(record['注文数']);
   const unitPrice = parseInteger(record['販売単価']);
   const prefecture = record['納品先　都道府県'];
+  const status = orderStatusFromLabel(record['納品ステータス']);
 
   if (orderNumber !== '' && !/^ORD-[0-9]{6}$/.test(orderNumber)) errors.push('注文番号は ORD-000001 の形式で入力してください');
   if (!shipDate) errors.push('出荷日は正しい日付を YYYY/MM/DD 形式で入力してください');
@@ -73,7 +73,7 @@ export function checkOrderRecord(record, products) {
   else if (record['製品名'] !== product.name) errors.push('製品名が製品マスタと一致しません');
   if (!quantity) errors.push('注文数は1以上の整数で入力してください');
   if (!PREFECTURES.has(prefecture)) errors.push('都道府県が正しくありません');
-  if (!STATUSES.includes(record['納品ステータス'])) errors.push('納品ステータスが正しくありません');
+  if (!status) errors.push('納品ステータスが正しくありません');
   if (unitPrice === null) errors.push('販売単価は0以上の整数で入力してください');
   if (quantity && unitPrice !== null && record['販売金額'] !== String(quantity * unitPrice)) {
     errors.push('販売金額が「注文数 × 販売単価」と一致しません');
@@ -90,7 +90,7 @@ export function checkOrderRecord(record, products) {
       productName: product.name,
       quantity,
       prefecture,
-      status: record['納品ステータス'],
+      status,
       unitPrice,
     },
   };

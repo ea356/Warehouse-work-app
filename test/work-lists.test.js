@@ -39,7 +39,7 @@ test('作成 → 開始 → 照合 → 配送中 → 配送済 の流れ', async
   assert.equal((await create('2026-12-21')).status, 409, '同じデータは2つ目のリストに入らない');
 
   let list = await detail(id);
-  assert.deepEqual([list.status, list.total, list.completed, list.createdBy], ['未着手', 5, 0, '管理者']);
+  assert.deepEqual([list.status, list.total, list.completed, list.createdBy], ['not_started', 5, 0, '管理者']);
   assert.deepEqual(list.items.map((item) => item.shelfCode), ['A001', 'A003', 'A004', 'A006', 'A009'], '棚番号の順');
   assert.equal((await complete(id, list.items[0])).status, 409, '開始前は照合できない');
   assert.equal((await worker.request('POST', `/api/work-lists/${id}/ship`)).status, 409);
@@ -47,7 +47,7 @@ test('作成 → 開始 → 照合 → 配送中 → 配送済 の流れ', async
   assert.equal((await worker.request('POST', `/api/work-lists/${id}/start`)).status, 204);
   assert.equal((await worker.request('POST', `/api/work-lists/${id}/start`)).status, 409);
   list = await detail(id);
-  assert.ok(list.items.every((item) => item.status === '出荷作業中'));
+  assert.ok(list.items.every((item) => item.status === 'picking'));
 
   for (const item of list.items.slice(0, 4)) assert.equal((await complete(id, item)).status, 204);
   assert.match((await worker.request('POST', `/api/work-lists/${id}/ship`)).body.error, /未完了の明細が1件/);
@@ -58,13 +58,13 @@ test('作成 → 開始 → 照合 → 配送中 → 配送済 の流れ', async
 
   assert.equal((await worker.request('POST', `/api/work-lists/${id}/ship`)).status, 204);
   list = await detail(id);
-  assert.equal(list.status, '完了');
-  assert.ok(list.items.every((item) => item.status === '配送中'));
+  assert.equal(list.status, 'completed');
+  assert.ok(list.items.every((item) => item.status === 'in_transit'));
   assert.deepEqual((await worker.request('GET', '/api/work-lists?status=done')).body.workLists.map((w) => w.id), [id]);
 
   const shipped = await order(list.items[0].orderNumber);
-  const delivered = await admin.request('POST', `/api/orders/${shipped.id}/status`, { status: '配送済', version: shipped.version });
-  assert.deepEqual(delivered.body, { status: '配送済' });
+  const delivered = await admin.request('POST', `/api/orders/${shipped.id}/status`, { status: 'delivered', version: shipped.version });
+  assert.deepEqual(delivered.body, { status: 'delivered' });
   const actions = (await history()).map((entry) => entry.action);
   assert.deepEqual(actions.slice(0, 2), ['order.status', 'order.status']);
   assert.equal(actions.filter((action) => action === 'worklist.complete').length, 5);
@@ -132,17 +132,17 @@ test('作業リストに入れたデータと、受注済以外のデータは�
 });
 
 test('出荷データ画面から進められるのは配送中→配送済だけ', async () => {
-  const cases = [['ORD-000026', '出荷作業中'], ['ORD-000026', '配送中'], ['ORD-000021', '配送中'], ['ORD-000015', '受注済'], ['ORD-000001', '受注済']];
+  const cases = [['ORD-000026', 'picking'], ['ORD-000026', 'in_transit'], ['ORD-000021', 'in_transit'], ['ORD-000015', 'ordered'], ['ORD-000001', 'ordered']];
   for (const [number, status] of cases) {
     const target = await order(number);
     assert.equal((await admin.request('POST', `/api/orders/${target.id}/status`, { status, version: target.version })).status, 409, `${number} → ${status}`);
   }
   const target = await order('ORD-000015');
-  for (const body of [{ status: '出荷済', version: target.version }, { status: '配送済' }, {}]) {
+  for (const body of [{ status: '出荷済', version: target.version }, { status: 'delivered' }, {}]) {
     assert.equal((await admin.request('POST', `/api/orders/${target.id}/status`, body)).status, 400);
   }
-  assert.equal((await admin.request('POST', `/api/orders/${target.id}/status`, { status: '配送済', version: target.version + 1 })).status, 409);
-  assert.equal((await worker.request('POST', `/api/orders/${target.id}/status`, { status: '配送済', version: target.version })).status, 403);
+  assert.equal((await admin.request('POST', `/api/orders/${target.id}/status`, { status: 'delivered', version: target.version + 1 })).status, 409);
+  assert.equal((await worker.request('POST', `/api/orders/${target.id}/status`, { status: 'delivered', version: target.version })).status, 403);
 });
 
 test('管理者は1段階ずつ戻せて、作業リストも合わせて変わる', async () => {
@@ -151,19 +151,19 @@ test('管理者は1段階ずつ戻せて、作業リストも合わせて変わ�
   const single = lists.find((list) => list.total === 1);
   const [item] = (await detail(single.id)).items;
   let target = await order(item.orderNumber);
-  assert.equal((await admin.request('POST', `/api/orders/${target.id}/status`, { status: '受注済', version: target.version })).status, 200);
+  assert.equal((await admin.request('POST', `/api/orders/${target.id}/status`, { status: 'ordered', version: target.version })).status, 200);
   assert.equal((await admin.request('GET', `/api/work-lists/${single.id}`)).status, 404);
   target = await order(item.orderNumber);
-  assert.deepEqual([target.status, target.inWorkList], ['受注済', false]);
+  assert.deepEqual([target.status, target.inWorkList], ['ordered', false]);
   assert.equal((await admin.request('PATCH', `/api/orders/${target.id}`, { ...target, quantity: 2 })).status, 200);
 
   // 配送中 → 出荷作業中: 作業リストのないデータには、新しいリストができる
   target = await order('ORD-000015');
-  await admin.request('POST', `/api/orders/${target.id}/status`, { status: '出荷作業中', version: target.version });
+  await admin.request('POST', `/api/orders/${target.id}/status`, { status: 'picking', version: target.version });
   target = await order('ORD-000015');
-  assert.deepEqual([target.status, target.inWorkList], ['出荷作業中', true]);
+  assert.deepEqual([target.status, target.inWorkList], ['picking', true]);
   const reopened = (await worker.request('GET', '/api/work-lists')).body.workLists.find((list) => list.shipDate === '2026-12-11');
-  assert.deepEqual([reopened.status, reopened.total], ['作業中', 1]);
+  assert.deepEqual([reopened.status, reopened.total], ['in_progress', 1]);
 
   // 完了したリストのデータを戻すと、明細は未完了、リストは作業中に戻る
   const { body: { id } } = await create('2026-12-23');
@@ -171,10 +171,10 @@ test('管理者は1段階ずつ戻せて、作業リストも合わせて変わ�
   for (const each of (await detail(id)).items) await complete(id, each);
   await worker.request('POST', `/api/work-lists/${id}/ship`);
   const shipped = await order((await detail(id)).items[0].orderNumber);
-  await admin.request('POST', `/api/orders/${shipped.id}/status`, { status: '出荷作業中', version: shipped.version });
+  await admin.request('POST', `/api/orders/${shipped.id}/status`, { status: 'picking', version: shipped.version });
   const back = await detail(id);
-  assert.deepEqual([back.status, back.completed, back.items.filter((each) => each.status === '出荷作業中').length], ['作業中', 2, 1]);
-  assert.equal((await worker.request('POST', `/api/orders/${shipped.id}/status`, { status: '受注済', version: shipped.version + 1 })).status, 403);
+  assert.deepEqual([back.status, back.completed, back.items.filter((each) => each.status === 'picking').length], ['in_progress', 2, 1]);
+  assert.equal((await worker.request('POST', `/api/orders/${shipped.id}/status`, { status: 'ordered', version: shipped.version + 1 })).status, 403);
 });
 
 test('権限: 作業者は作成と削除ができず、未ログインは何もできない', async () => {

@@ -6,9 +6,9 @@
 .tabs button { background: var(--surface); color: var(--primary); }
 .tabs button[aria-selected="true"] { background: var(--primary); color: #fff; }
 .list-status { font-weight: 600; }
-.list-status.未着手 { color: var(--warning); }
-.list-status.作業中 { color: var(--primary); }
-.list-status.完了 { color: var(--good-text); }
+.list-status.not_started { color: var(--warning); }
+.list-status.in_progress { color: var(--primary); }
+.list-status.completed { color: var(--good-text); }
 .mini-meter { display: flex; align-items: center; gap: .6rem; }
 .mini-meter .meter { width: 120px; height: 6px; margin: 0; }
 .back { margin: 0 0 .5rem; }

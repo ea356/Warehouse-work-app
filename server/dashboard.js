@@ -1,17 +1,16 @@
 import { HttpError } from './http-error.js';
-import { STATUSES, parseIsoDate } from './order-rules.js';
+import { parseIsoDate } from './order-rules.js';
+import { ORDER_STATUSES, SHIPPED_STATUSES, UNSHIPPED_STATUSES } from './statuses.js';
 
 const DEFAULT_DAYS = 3;
 const MAX_DAYS = 366;
 const OVERDUE_LIMIT = 20;
-const SHIPPED = ['配送中', '配送済'];
-const UNSHIPPED = ['受注済', '出荷作業中'];
 
 function countByStatus(rows) {
-  const counts = Object.fromEntries(STATUSES.map((status) => [status, 0]));
+  const counts = Object.fromEntries(ORDER_STATUSES.map((status) => [status, 0]));
   for (const row of rows) counts[row.status] += row.count;
   const total = rows.reduce((sum, row) => sum + row.count, 0);
-  const shipped = SHIPPED.reduce((sum, status) => sum + counts[status], 0);
+  const shipped = SHIPPED_STATUSES.reduce((sum, status) => sum + counts[status], 0);
   return { counts, total, shipped };
 }
 
@@ -63,19 +62,19 @@ export async function getDashboard(pool, query, todayOverride) {
      FROM orders o JOIN products p USING (product_code)
      WHERE o.deleted_at IS NULL AND o.ship_date BETWEEN $1 AND $2 AND o.status = ANY($3)
      GROUP BY p.product_code ORDER BY shortage DESC, p.shelf_code`,
-    [...params, UNSHIPPED],
+    [...params, UNSHIPPED_STATUSES],
   );
 
   // 期限切れは期間の指定に関係なく、全データから探す
   const overdueWhere = 'deleted_at IS NULL AND ship_date < $1 AND status = ANY($2)';
   const { rows: [{ count: overdueCount }] } = await pool.query(
-    `SELECT count(*)::int AS count FROM orders WHERE ${overdueWhere}`, [today, UNSHIPPED],
+    `SELECT count(*)::int AS count FROM orders WHERE ${overdueWhere}`, [today, UNSHIPPED_STATUSES],
   );
   const { rows: overdue } = await pool.query(
     `SELECT order_number AS "orderNumber", ship_date AS "shipDate", customer_name AS "customerName",
             product_name AS "productName", quantity, status
      FROM orders WHERE ${overdueWhere} ORDER BY ship_date, order_number LIMIT $3`,
-    [today, UNSHIPPED, OVERDUE_LIMIT],
+    [today, UNSHIPPED_STATUSES, OVERDUE_LIMIT],
   );
 
   return {

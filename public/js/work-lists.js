@@ -1,7 +1,9 @@
-import { api, element, formatDay, formatNumber, runAction, showMessage, startPage } from './common.js';
+import {
+  api, element, formatDay, formatNumber, LIST_STATUS, LIST_STATUS_LABELS, ROLE, runAction, showMessage, startPage,
+} from './common.js';
 
 const $ = (selector) => document.querySelector(selector);
-let status = 'open';
+let status = 'open'; // 表示するタブ。open: 未着手と作業中、done: 完了
 
 function meter(completed, total) {
   const bar = element('div', { className: 'meter' }, [element('div')]);
@@ -15,10 +17,10 @@ async function loadLists() {
   $('#lists').replaceChildren(...(workLists.length > 0 ? workLists.map((list) => element('tr', {}, [
     element('td', { text: formatDay(list.shipDate) }),
     element('td', { text: `作業リスト${list.id}` }),
-    element('td', {}, [element('span', { text: list.status, className: `list-status ${list.status}` })]),
+    element('td', {}, [element('span', { text: LIST_STATUS_LABELS[list.status], className: `list-status ${list.status}` })]),
     element('td', {}, [meter(list.completed, list.total)]),
     element('td', { className: 'actions' }, [element('div', {}, [
-      element('a', { href: `/work-list.html?id=${list.id}`, text: list.status === '完了' ? '内容を見る' : '開く', ariaLabel: `作業リスト${list.id}を開く` }),
+      element('a', { href: `/work-list.html?id=${list.id}`, text: list.status === LIST_STATUS.COMPLETED ? '内容を見る' : '開く', ariaLabel: `作業リスト${list.id}を開く` }),
     ])]),
   ])) : [element('tr', {}, [element('td', { text: '作業リストはありません。', colSpan: 5 })])]));
 }
@@ -50,6 +52,7 @@ for (const tab of document.querySelectorAll('[role=tab]')) {
 
 const user = await startPage();
 if (user) {
-  $('#create').hidden = user.role !== 'admin';
-  await runAction([], () => Promise.all([loadLists(), ...(user.role === 'admin' ? [loadCandidates()] : [])]));
+  const isAdmin = user.role === ROLE.ADMIN;
+  $('#create').hidden = !isAdmin;
+  await runAction([], () => Promise.all([loadLists(), ...(isAdmin ? [loadCandidates()] : [])]));
 }

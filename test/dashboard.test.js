@@ -27,7 +27,7 @@ test('初期表示は、今日以降でデータのある3日分', async () => {
   const body = await get();
   assert.deepEqual([body.today, body.from, body.to, body.isDefaultRange], ['2026-12-23', '2026-12-23', '2026-12-25', true]);
   assert.deepEqual(body.days.map(({ date, total }) => [date, total]), [['2026-12-23', 3], ['2026-12-24', 1], ['2026-12-25', 1]]);
-  assert.deepEqual(body.summary, { counts: { 受注済: 5, 出荷作業中: 0, 配送中: 0, 配送済: 0 }, total: 5, shipped: 0 });
+  assert.deepEqual(body.summary, { counts: { ordered: 5, picking: 0, in_transit: 0, delivered: 0 }, total: 5, shipped: 0 });
 });
 
 test('データのない日は飛ばし、残りが3日未満ならある分だけ', async () => {
@@ -46,10 +46,10 @@ test('データのない日は飛ばし、残りが3日未満ならある分だ�
 test('期間を指定すると、ステータス別の件数と出荷済みの件数がCSVと一致する', async () => {
   const body = await get('?from=2026-12-01&to=2026-12-31');
   assert.equal(body.isDefaultRange, false);
-  assert.deepEqual(body.summary, { counts: { 受注済: 19, 出荷作業中: 5, 配送中: 6, 配送済: 14 }, total: 44, shipped: 20 });
+  assert.deepEqual(body.summary, { counts: { ordered: 19, picking: 5, in_transit: 6, delivered: 14 }, total: 44, shipped: 20 });
   assert.equal(body.days.length, 18);
   const day = body.days.find(({ date }) => date === '2026-12-14');
-  assert.deepEqual([day.counts.配送中, day.total, day.shipped], [5, 5, 5]);
+  assert.deepEqual([day.counts.in_transit, day.total, day.shipped], [5, 5, 5]);
 });
 
 test('削除したデータは数えない', async () => {
@@ -64,7 +64,7 @@ test('期限切れは期間に関係なく、出荷日を過ぎた未出荷の�
     assert.equal(overdue.count, 10);
     assert.deepEqual(overdue.orders[0], {
       orderNumber: 'ORD-000021', shipDate: '2026-12-16', customerName: '株式会社オフィスリンク',
-      productName: '蛍光ペン（ピンク）', quantity: 30, status: '出荷作業中',
+      productName: '蛍光ペン（ピンク）', quantity: 30, status: 'picking',
     });
   }
   await app.pool.query(`INSERT INTO orders (order_number, ship_date, customer_name, product_code, product_name, quantity, prefecture, unit_price)

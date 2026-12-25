@@ -1,7 +1,10 @@
 import { withTransaction } from './db.js';
 import { diff, recordHistory } from './history.js';
 import { HttpError } from './http-error.js';
-import { STATUSES, checkOrderInput, parseIsoDate, requireShipDate } from './order-rules.js';
+import { checkOrderInput, parseIsoDate, requireShipDate } from './order-rules.js';
+import {
+  EDITABLE_ORDER_STATUS, LIST_STATUS, ORDER_STATUS, ORDER_STATUS_LABELS, ORDER_STATUSES,
+} from './statuses.js';
 import { isId, parsePage } from './validation.js';
 
 const PAGE_SIZE = 50;
@@ -39,7 +42,7 @@ export async function searchOrders(pool, query) {
     }
   }
   if (query.status) {
-    if (!STATUSES.includes(query.status)) throw new HttpError(400, 'ステータスの指定が正しくありません。');
+    if (!ORDER_STATUSES.includes(query.status)) throw new HttpError(400, 'ステータスの指定が正しくありません。');
     add(query.status, (p) => `o.status = ${p}`);
   }
   if (query.q) {
@@ -98,16 +101,16 @@ export async function insertOrders(client, orders) {
   if (rows.length !== orders.length) {
     throw new HttpError(409, '注文番号が、他の人の登録と重複しました。もう一度お試しください。');
   }
-  const working = rows.filter((order) => order.status === '出荷作業中').map((order) => order.id);
+  const working = rows.filter((order) => order.status === ORDER_STATUS.PICKING).map((order) => order.id);
   if (working.length > 0) {
     await client.query(
       `WITH lists AS (
          INSERT INTO work_lists (ship_date, status)
-         SELECT DISTINCT ship_date, '作業中' FROM orders WHERE id = ANY($1) ORDER BY ship_date
+         SELECT DISTINCT ship_date, $2::text FROM orders WHERE id = ANY($1) ORDER BY ship_date
          RETURNING id, ship_date)
        INSERT INTO work_list_items (work_list_id, order_id)
        SELECT lists.id, o.id FROM orders o JOIN lists USING (ship_date) WHERE o.id = ANY($1) ORDER BY o.id`,
-      [working],
+      [working, LIST_STATUS.IN_PROGRESS],
     );
   }
   const byNumber = new Map(rows.map((order) => [order.orderNumber, order]));
@@ -130,7 +133,7 @@ export async function createOrder(pool, actor, input) {
   return withTransaction(pool, async (client) => {
     const product = await findProduct(client, order.productCode);
     const created = await insertOrders(client, [
-      { ...order, productName: product.name, unitPrice: product.unitPrice, status: '受注済' },
+      { ...order, productName: product.name, unitPrice: product.unitPrice, status: ORDER_STATUS.ORDERED },
     ]);
     await recordHistory(client, actor, creationEntries('order.create', created));
     return created[0];
@@ -159,9 +162,9 @@ async function lockOrders(client, items, { deleted = false } = {}) {
     throw new HttpError(409, '他の人が先に変更したデータがあります。最新の内容を確認して、もう一度操作してください。');
   }
   // 出荷の作業が始まったデータは固定する(削除済みの復元は、元のステータスのまま戻す)
-  const fixed = rows.filter((order) => !deleted && order.status !== '受注済');
+  const fixed = rows.filter((order) => !deleted && order.status !== EDITABLE_ORDER_STATUS);
   if (fixed.length > 0) {
-    throw new HttpError(409, `「受注済」以外のデータは変更できません: ${fixed.map((order) => order.orderNumber).join('、')}`);
+    throw new HttpError(409, `「${ORDER_STATUS_LABELS[EDITABLE_ORDER_STATUS]}」以外のデータは変更できません: ${fixed.map((order) => order.orderNumber).join('、')}`);
   }
   // ロックを取った後に調べるので、直前に作業リストへ入ったものも検出できる
   const { rows: [working] } = await client.query(

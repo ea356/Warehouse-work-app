@@ -1,17 +1,19 @@
-import { api, element, ROLE_LABELS, runAction, showMessage, startPage, STATUS_LABELS } from './common.js';
+import {
+  api, element, ROLE, ROLE_LABELS, runAction, showMessage, startPage, USER_STATUS, USER_STATUS_LABELS,
+} from './common.js';
 
 const tbody = document.querySelector('tbody');
 
 function actionsFor(user) {
-  const suspend = { text: '停止', change: { status: 'suspended' }, className: 'danger', confirm: `${user.name}さんのアカウントを停止します。ログイン中の場合は、すぐに使えなくなります。` };
-  if (user.status === 'pending') {
+  const suspend = { text: '停止', change: { status: USER_STATUS.SUSPENDED }, className: 'danger', confirm: `${user.name}さんのアカウントを停止します。ログイン中の場合は、すぐに使えなくなります。` };
+  if (user.status === USER_STATUS.PENDING) {
     return [
-      { text: '承認', change: { status: 'active' }, className: '' },
+      { text: '承認', change: { status: USER_STATUS.ACTIVE }, className: '' },
       { ...suspend, text: '却下', confirm: `${user.name}さんの登録を却下し、停止中にします。` },
     ];
   }
-  if (user.status === 'suspended') return [{ text: '停止を解除', change: { status: 'active' }, className: 'secondary' }];
-  const role = user.role === 'admin' ? 'worker' : 'admin';
+  if (user.status === USER_STATUS.SUSPENDED) return [{ text: '停止を解除', change: { status: USER_STATUS.ACTIVE }, className: 'secondary' }];
+  const role = user.role === ROLE.ADMIN ? ROLE.WORKER : ROLE.ADMIN;
   return [
     { text: `${ROLE_LABELS[role]}に変更`, change: { role }, className: 'secondary', confirm: `${user.name}さんの権限を「${ROLE_LABELS[role]}」に変更します。` },
     suspend,
@@ -41,7 +43,7 @@ function createRow(user) {
     element('td', { text: user.name }),
     element('td', { text: user.email }),
     element('td', { text: ROLE_LABELS[user.role] }),
-    element('td', {}, [element('span', { text: STATUS_LABELS[user.status], className: `status ${user.status}` })]),
+    element('td', {}, [element('span', { text: USER_STATUS_LABELS[user.status], className: `status ${user.status}` })]),
     element('td', { text: new Date(user.createdAt).toLocaleDateString('ja-JP') }),
     element('td', { className: 'actions' }, [element('div', {}, buttons)]),
   ]);

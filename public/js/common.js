@@ -1,5 +1,17 @@
-export const ROLE_LABELS = { admin: '管理者', worker: '作業者' };
-export const STATUS_LABELS = { pending: '承認待ち', active: '利用中', suspended: '停止中' };
+// 状態と権限の値(サーバーの server/statuses.js と同じ値)と、画面に出す日本語の表示名
+export const ORDER_STATUS = Object.freeze({
+  ORDERED: 'ordered', PICKING: 'picking', IN_TRANSIT: 'in_transit', DELIVERED: 'delivered',
+});
+export const ORDER_STATUSES = Object.freeze(Object.values(ORDER_STATUS)); // 進む順番
+export const ORDER_STATUS_LABELS = Object.freeze({
+  ordered: '受注済', picking: '出荷作業中', in_transit: '配送中', delivered: '配送済',
+});
+export const LIST_STATUS = Object.freeze({ NOT_STARTED: 'not_started', IN_PROGRESS: 'in_progress', COMPLETED: 'completed' });
+export const LIST_STATUS_LABELS = Object.freeze({ not_started: '未着手', in_progress: '作業中', completed: '完了' });
+export const USER_STATUS = Object.freeze({ PENDING: 'pending', ACTIVE: 'active', SUSPENDED: 'suspended' });
+export const USER_STATUS_LABELS = Object.freeze({ pending: '承認待ち', active: '利用中', suspended: '停止中' });
+export const ROLE = Object.freeze({ ADMIN: 'admin', WORKER: 'worker' });
+export const ROLE_LABELS = Object.freeze({ admin: '管理者', worker: '作業者' });
 
 export const formatDate = (iso) => iso.replaceAll('-', '/');
 const weekday = (iso) => new Intl.DateTimeFormat('ja-JP', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
@@ -87,11 +99,11 @@ export async function startPage({ adminOnly = false } = {}) {
     else showMessage(error.message);
     return null;
   }
-  if (adminOnly && user.role !== 'admin') {
+  if (adminOnly && user.role !== ROLE.ADMIN) {
     location.replace('/');
     return null;
   }
-  const links = [['/', 'ダッシュボード'], ['/work-lists.html', '作業リスト'], ...(user.role === 'admin' ? [
+  const links = [['/', 'ダッシュボード'], ['/work-lists.html', '作業リスト'], ...(user.role === ROLE.ADMIN ? [
     ['/orders.html', '出荷データ'], ['/import.html', 'CSV取込'],
     ['/users.html', 'アカウント管理'], ['/history.html', '変更履歴'],
   ] : [])];

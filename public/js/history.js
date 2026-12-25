@@ -1,5 +1,6 @@
 import {
-  api, element, formatDate, formatNumber, ROLE_LABELS, runAction, showPager, startPage, STATUS_LABELS,
+  api, element, formatDate, formatNumber, ORDER_STATUS_LABELS, ROLE_LABELS, runAction, showPager, startPage,
+  USER_STATUS_LABELS,
 } from './common.js';
 
 const ACTIONS = {
@@ -13,16 +14,19 @@ const FIELDS = {
   prefecture: '納品先', status: 'ステータス', unitPrice: '単価', amount: '金額', role: '権限', count: '件数',
 };
 
-function format(field, value) {
+// ステータスは、アカウントの変更ならアカウントの状態、それ以外は出荷データのステータスとして表示する
+function format(action, field, value) {
   if (field === 'shipDate') return formatDate(value);
   if (typeof value === 'number') return formatNumber(value);
-  return (field === 'role' && ROLE_LABELS[value]) || (field === 'status' && STATUS_LABELS[value]) || value;
+  if (field === 'role') return ROLE_LABELS[value] ?? value;
+  if (field === 'status') return (action === 'user.update' ? USER_STATUS_LABELS : ORDER_STATUS_LABELS)[value] ?? value;
+  return value;
 }
 
-function describe(changes) {
+function describe({ action, changes }) {
   return Object.entries(FIELDS).filter(([field]) => changes[field]).map(([field, label]) => {
-    const [before, after] = changes[field];
-    return before === null ? `${label}: ${format(field, after)}` : `${label}: ${format(field, before)} → ${format(field, after)}`;
+    const [before, after] = changes[field].map((value) => (value === null ? null : format(action, field, value)));
+    return before === null ? `${label}: ${after}` : `${label}: ${before} → ${after}`;
   }).join('、');
 }
 
@@ -33,7 +37,7 @@ async function load(page) {
     element('td', { text: entry.userName }),
     element('td', { text: ACTIONS[entry.action] ?? entry.action }),
     element('td', { text: entry.target }),
-    element('td', { text: describe(entry.changes), className: 'wrap' }),
+    element('td', { text: describe(entry), className: 'wrap' }),
   ])));
   showPager(result, (target) => runAction([], () => load(target)));
 }

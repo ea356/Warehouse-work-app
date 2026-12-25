@@ -1,5 +1,6 @@
 import {
-  api, ApiError, element, formatDate, formatNumber, runAction, showMessage, showPager, startPage,
+  api, ApiError, element, formatDate, formatNumber, ORDER_STATUS, ORDER_STATUS_LABELS, ORDER_STATUSES, runAction,
+  showMessage, showPager, startPage,
 } from './common.js';
 
 const PREFECTURES = (
@@ -23,8 +24,8 @@ let orders = [];
 let editing = null;
 const selected = new Map(); // id → version
 
-const isEditable = (order) => order.status === '受注済' && !order.inWorkList;
-const STATUSES = ['受注済', '出荷作業中', '配送中', '配送済'];
+// 修正・削除できるのは、作業リストに入っていない「受注済」だけ(サーバーでも確認する)
+const isEditable = (order) => order.status === ORDER_STATUS.ORDERED && !order.inWorkList;
 const pageButtons = () => document.querySelectorAll('#content button:not(dialog button)');
 const selectedItems = () => [...selected].map(([id, version]) => ({ id, version }));
 
@@ -47,7 +48,7 @@ function statusButton(order, status, text, className, message) {
     if (!window.confirm(message)) return;
     runAction(pageButtons(), async () => {
       await api('POST', `/orders/${order.id}/status`, { status, version: order.version });
-      await reload(`${order.orderNumber}を「${status}」にしました。`);
+      await reload(`${order.orderNumber}を「${ORDER_STATUS_LABELS[status]}」にしました。`);
     });
   });
   return button;
@@ -65,19 +66,21 @@ function createRow(order) {
 
   const actions = [];
   const deletedView = query.deleted === 'true';
-  if (!deletedView && order.status === '配送中') {
-    actions.push(statusButton(order, '配送済', '配送済にする', 'secondary', `${order.orderNumber}を「配送済」にします。`));
+  if (!deletedView && order.status === ORDER_STATUS.IN_TRANSIT) {
+    const label = ORDER_STATUS_LABELS[ORDER_STATUS.DELIVERED];
+    actions.push(statusButton(order, ORDER_STATUS.DELIVERED, `${label}にする`, 'secondary', `${order.orderNumber}を「${label}」にします。`));
   }
-  if (!deletedView && order.status !== '受注済') {
-    const previous = STATUSES[STATUSES.indexOf(order.status) - 1];
+  if (!deletedView && order.status !== ORDER_STATUS.ORDERED) {
+    const previous = ORDER_STATUSES[ORDER_STATUSES.indexOf(order.status) - 1];
+    const label = ORDER_STATUS_LABELS[previous];
     const effect = {
-      受注済: '作業リストから外れ、修正や削除ができるようになります。',
-      出荷作業中: '作業リストの明細が未完了に戻ります。',
-      配送中: '',
+      [ORDER_STATUS.ORDERED]: '作業リストから外れ、修正や削除ができるようになります。',
+      [ORDER_STATUS.PICKING]: '作業リストの明細が未完了に戻ります。',
+      [ORDER_STATUS.IN_TRANSIT]: '',
     }[previous];
-    actions.push(statusButton(order, previous, `${previous}に戻す`, 'link-button', `${order.orderNumber}を「${previous}」に戻します。${effect}`));
+    actions.push(statusButton(order, previous, `${label}に戻す`, 'link-button', `${order.orderNumber}を「${label}」に戻します。${effect}`));
   }
-  if (!deletedView && order.status === '受注済' && order.inWorkList) {
+  if (!deletedView && order.status === ORDER_STATUS.ORDERED && order.inWorkList) {
     actions.push(element('span', { text: '作業リストに登録中', className: 'hint' }));
   } else if (!deletedView && isEditable(order)) {
     const edit = element('button', { text: '修正', type: 'button', className: 'secondary', ariaLabel: `${order.orderNumber}を修正` });
@@ -95,7 +98,7 @@ function createRow(order) {
   return element('tr', {}, [
     element('td', {}, [element('label', { className: 'check' }, [checkbox])]),
     element('td', { text: order.orderNumber }),
-    element('td', { text: order.status }),
+    element('td', { text: ORDER_STATUS_LABELS[order.status] }),
     element('td', { text: formatDate(order.shipDate) }),
     element('td', { text: order.customerName }),
     element('td', { text: `${order.productCode} ${order.productName}` }),
@@ -218,6 +221,8 @@ filter.addEventListener('submit', (event) => {
     await load();
   });
 });
+
+filter.elements.status.append(...ORDER_STATUSES.map((status) => element('option', { value: status, text: ORDER_STATUS_LABELS[status] })));
 
 if (await startPage({ adminOnly: true })) {
   await runAction([], async () => {

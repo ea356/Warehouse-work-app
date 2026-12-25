@@ -2,6 +2,7 @@ import connectPgSimple from 'connect-pg-simple';
 import { Router } from 'express';
 import session from 'express-session';
 import { HttpError } from './http-error.js';
+import { ROLE } from './statuses.js';
 import { authenticate, findActiveUser, registerWorker } from './users.js';
 
 const COOKIE_NAME = 'warehouse.sid';
@@ -34,7 +35,7 @@ export function requireLogin(pool) {
 }
 
 export function requireAdmin(req, res, next) {
-  if (req.user?.role !== 'admin') throw new HttpError(403, 'この操作をする権限がありません。');
+  if (req.user?.role !== ROLE.ADMIN) throw new HttpError(403, 'この操作をする権限がありません。');
   next();
 }
 

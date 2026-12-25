@@ -31,7 +31,7 @@
 | name | 氏名 |
 | email | メールアドレス(重複不可) |
 | password_hash | ハッシュ化したパスワード |
-| role | admin / worker(初期値 worker) |
+| role | admin(管理者) / worker(作業者)。初期値 worker |
 | status | pending(承認待ち) / active(利用中) / suspended(停止中) |
 | created_at | 登録日時 |
 
@@ -57,7 +57,7 @@
 | product_name | 登録時の製品名 |
 | quantity | 注文数(1以上の整数) |
 | prefecture | 納品先の都道府県 |
-| status | 受注済 / 出荷作業中 / 配送中 / 配送済 |
+| status | ordered(受注済) / picking(出荷作業中) / in_transit(配送中) / delivered(配送済)。CSVでは日本語の表示名で読み書きする |
 | unit_price | 登録時の販売単価 |
 | amount | 販売金額(注文数 × 販売単価) |
 | version | 同時更新を検出するための番号 |
@@ -69,7 +69,7 @@
 |---|---|
 | id | 主キー |
 | ship_date | 対象の出荷日 |
-| status | 未着手 / 作業中 / 完了 |
+| status | not_started(未着手) / in_progress(作業中) / completed(完了) |
 | created_by | 作成したadmin(初期取込で作ったリストは空) |
 | created_at | 作成日時 |
 

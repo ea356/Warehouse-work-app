@@ -1,7 +1,10 @@
 import { withTransaction } from './db.js';
 import { recordHistory } from './history.js';
 import { HttpError } from './http-error.js';
-import { STATUSES, requireShipDate } from './order-rules.js';
+import { requireShipDate } from './order-rules.js';
+import {
+  EDITABLE_ORDER_STATUS, LIST_STATUS, ORDER_STATUS, ORDER_STATUS_LABELS, ORDER_STATUSES,
+} from './statuses.js';
 import { isId } from './validation.js';
 
 const LIST_COLUMNS = `w.id, w.ship_date AS "shipDate", w.status, w.created_at AS "createdAt",
@@ -16,11 +19,12 @@ export async function listWorkLists(pool, query) {
   if (query.status !== undefined && !['open', 'done'].includes(query.status)) {
     throw new HttpError(400, '表示する作業リストの指定が正しくありません。');
   }
+  // open: 未着手と作業中(出荷日の早い順)、done: 完了(出荷日の新しい順)
   const done = query.status === 'done';
   const { rows } = await pool.query(
-    `SELECT ${LIST_COLUMNS} FROM work_lists w WHERE (w.status = '完了') = $1
+    `SELECT ${LIST_COLUMNS} FROM work_lists w WHERE (w.status = $2) = $1
      ORDER BY w.ship_date ${done ? 'DESC' : 'ASC'}, w.id LIMIT 100`,
-    [done],
+    [done, LIST_STATUS.COMPLETED],
   );
   return rows;
 }
@@ -29,9 +33,10 @@ export async function listWorkLists(pool, query) {
 export async function listCandidates(pool) {
   const { rows } = await pool.query(
     `SELECT ship_date AS "shipDate", count(*)::int AS count FROM orders o
-     WHERE status = '受注済' AND deleted_at IS NULL
+     WHERE status = $1 AND deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM work_list_items i WHERE i.order_id = o.id)
      GROUP BY ship_date ORDER BY ship_date`,
+    [EDITABLE_ORDER_STATUS],
   );
   return rows;
 }
@@ -43,16 +48,17 @@ export async function createWorkList(pool, actor, input) {
     await client.query(`SELECT pg_advisory_xact_lock(hashtext('work_lists'))`);
     const { rows: orders } = await client.query(
       `SELECT id FROM orders o
-       WHERE ship_date = $1 AND status = '受注済' AND deleted_at IS NULL
+       WHERE ship_date = $1 AND status = $2 AND deleted_at IS NULL
          AND NOT EXISTS (SELECT 1 FROM work_list_items i WHERE i.order_id = o.id)
        ORDER BY id FOR UPDATE`,
-      [shipDate],
+      [shipDate, EDITABLE_ORDER_STATUS],
     );
     if (orders.length === 0) {
       throw new HttpError(409, 'この出荷日に、作業リストに入れられる「受注済」のデータはありません。');
     }
     const { rows: [list] } = await client.query(
-      'INSERT INTO work_lists (ship_date, created_by) VALUES ($1, $2) RETURNING id', [shipDate, actor.id],
+      'INSERT INTO work_lists (ship_date, status, created_by) VALUES ($1, $2, $3) RETURNING id',
+      [shipDate, LIST_STATUS.NOT_STARTED, actor.id],
     );
     await client.query(
       'INSERT INTO work_list_items (work_list_id, order_id) SELECT $1, unnest($2::int[])',
@@ -101,6 +107,10 @@ function requireListStatus(list, status, message) {
   if (list.status !== status) throw new HttpError(409, message);
 }
 
+async function setListStatus(client, id, status) {
+  await client.query('UPDATE work_lists SET status = $2 WHERE id = $1', [id, status]);
+}
+
 // リスト内のデータのステータスを from から to へ進める
 async function moveOrders(client, actor, listId, from, to) {
   const { rows: orders } = await client.query(
@@ -114,9 +124,9 @@ async function moveOrders(client, actor, listId, from, to) {
 
 export async function startWorkList(pool, actor, id) {
   await withTransaction(pool, async (client) => {
-    requireListStatus(await lockList(client, id), '未着手', 'この作業リストは、すでに作業が始まっています。');
-    await client.query(`UPDATE work_lists SET status = '作業中' WHERE id = $1`, [id]);
-    await moveOrders(client, actor, id, '受注済', '出荷作業中');
+    requireListStatus(await lockList(client, id), LIST_STATUS.NOT_STARTED, 'この作業リストは、すでに作業が始まっています。');
+    await setListStatus(client, id, LIST_STATUS.IN_PROGRESS);
+    await moveOrders(client, actor, id, ORDER_STATUS.ORDERED, ORDER_STATUS.PICKING);
   });
 }
 
@@ -124,7 +134,7 @@ const normalizeCode = (value) => (typeof value === 'string' ? value.normalize('N
 
 async function lockItem(client, listId, itemId) {
   const list = await lockList(client, listId);
-  requireListStatus(list, '作業中', '作業中の作業リストではないため、操作できません。');
+  requireListStatus(list, LIST_STATUS.IN_PROGRESS, '作業中の作業リストではないため、操作できません。');
   const { rows: [item] } = await client.query(
     `SELECT i.id, i.completed_at, o.order_number, o.product_code, o.quantity
      FROM work_list_items i JOIN orders o ON o.id = i.order_id
@@ -162,19 +172,19 @@ export async function undoItem(pool, actor, listId, itemId) {
 
 export async function shipWorkList(pool, actor, id) {
   await withTransaction(pool, async (client) => {
-    requireListStatus(await lockList(client, id), '作業中', '作業中の作業リストではないため、操作できません。');
+    requireListStatus(await lockList(client, id), LIST_STATUS.IN_PROGRESS, '作業中の作業リストではないため、操作できません。');
     const { rows: [{ remaining }] } = await client.query(
       'SELECT count(*)::int AS remaining FROM work_list_items WHERE work_list_id = $1 AND completed_at IS NULL', [id],
     );
     if (remaining > 0) throw new HttpError(409, `未完了の明細が${remaining}件あります。すべて完了してから進めてください。`);
-    await client.query(`UPDATE work_lists SET status = '完了' WHERE id = $1`, [id]);
-    await moveOrders(client, actor, id, '出荷作業中', '配送中');
+    await setListStatus(client, id, LIST_STATUS.COMPLETED);
+    await moveOrders(client, actor, id, ORDER_STATUS.PICKING, ORDER_STATUS.IN_TRANSIT);
   });
 }
 
 export async function deleteWorkList(pool, actor, id) {
   await withTransaction(pool, async (client) => {
-    requireListStatus(await lockList(client, id), '未着手', '作業が始まった作業リストは削除できません。');
+    requireListStatus(await lockList(client, id), LIST_STATUS.NOT_STARTED, '作業が始まった作業リストは削除できません。');
     const { rowCount } = await client.query('DELETE FROM work_list_items WHERE work_list_id = $1', [id]);
     await client.query('DELETE FROM work_lists WHERE id = $1', [id]);
     await recordHistory(client, actor, [{ action: 'worklist.delete', target: listName(id), changes: { count: [rowCount, null] } }]);
@@ -184,7 +194,7 @@ export async function deleteWorkList(pool, actor, id) {
 // 出荷データ画面からのステータス変更(管理者のみ)。進めるのは配送中→配送済だけ、戻すのは1段階ずつ
 export async function changeOrderStatus(pool, actor, orderId, input) {
   const { status, version } = input ?? {};
-  if (!STATUSES.includes(status) || !isId(version)) throw new HttpError(400, '変更内容が正しくありません。');
+  if (!ORDER_STATUSES.includes(status) || !isId(version)) throw new HttpError(400, '変更内容が正しくありません。');
   return withTransaction(pool, async (client) => {
     // 作業リストの操作と同じ順番(リスト → データ)で保護し、互いに待ち続けることを防ぐ
     const { rows: [ref] } = await client.query('SELECT work_list_id FROM work_list_items WHERE order_id = $1', [orderId]);
@@ -196,16 +206,16 @@ export async function changeOrderStatus(pool, actor, orderId, input) {
     if (order.version !== version) {
       throw new HttpError(409, '他の人が先に変更しました。最新の内容を確認して、もう一度操作してください。');
     }
-    const step = STATUSES.indexOf(status) - STATUSES.indexOf(order.status);
-    if (!(step === -1 || (step === 1 && status === '配送済'))) {
+    const step = ORDER_STATUSES.indexOf(status) - ORDER_STATUSES.indexOf(order.status);
+    if (!(step === -1 || (step === 1 && status === ORDER_STATUS.DELIVERED))) {
       throw new HttpError(409, step === 1
-        ? '「配送中」までは、作業リストから進めてください。'
+        ? `「${ORDER_STATUS_LABELS[ORDER_STATUS.IN_TRANSIT]}」までは、作業リストから進めてください。`
         : 'ステータスは1段階ずつしか戻せません。');
     }
     const { rows: [item] } = await client.query(
       'SELECT id, work_list_id FROM work_list_items WHERE order_id = $1', [orderId],
     );
-    if (status === '受注済') {
+    if (status === ORDER_STATUS.ORDERED) {
       // 作業リストから外す。空になったリストは消す
       if (item) {
         await client.query('DELETE FROM work_list_items WHERE id = $1', [item.id]);
@@ -214,16 +224,16 @@ export async function changeOrderStatus(pool, actor, orderId, input) {
           [item.work_list_id],
         );
       }
-    } else if (status === '出荷作業中') {
+    } else if (status === ORDER_STATUS.PICKING) {
       // 明細を未完了に戻す。リストがなければ、その出荷日のリストを新しく作る
       if (item) {
         await client.query('UPDATE work_list_items SET completed_by = NULL, completed_at = NULL WHERE id = $1', [item.id]);
-        await client.query(`UPDATE work_lists SET status = '作業中' WHERE id = $1`, [item.work_list_id]);
+        await setListStatus(client, item.work_list_id, LIST_STATUS.IN_PROGRESS);
       } else {
         await client.query(
-          `WITH list AS (INSERT INTO work_lists (ship_date, status, created_by) VALUES ($1, '作業中', $2) RETURNING id)
-           INSERT INTO work_list_items (work_list_id, order_id) SELECT id, $3 FROM list`,
-          [order.ship_date, actor.id, orderId],
+          `WITH list AS (INSERT INTO work_lists (ship_date, status, created_by) VALUES ($1, $2, $3) RETURNING id)
+           INSERT INTO work_list_items (work_list_id, order_id) SELECT id, $4 FROM list`,
+          [order.ship_date, LIST_STATUS.IN_PROGRESS, actor.id, orderId],
         );
       }
     }

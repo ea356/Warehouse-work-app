@@ -10,6 +10,7 @@ const valid = {
 
 test('正しい行を受け付け、注文番号の空欄も許す', () => {
   assert.deepEqual(checkOrderRecord(valid, products).errors, []);
+  assert.equal(checkOrderRecord(valid, products).order.status, 'ordered', '納品ステータスは英語の値にする');
   assert.equal(checkOrderRecord({ ...valid, 注文番号: '' }, products).order.orderNumber, null);
 });
 
