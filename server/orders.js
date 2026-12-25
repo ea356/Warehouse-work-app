@@ -1,11 +1,13 @@
 import { withTransaction } from './db.js';
-import { diff, recordHistory } from './history.js';
+import { diff, HISTORY_ACTION, recordHistory } from './history.js';
 import { HttpError } from './http-error.js';
 import { checkOrderInput, parseIsoDate, requireShipDate } from './order-rules.js';
 import {
   EDITABLE_ORDER_STATUS, LIST_STATUS, ORDER_STATUS, ORDER_STATUS_LABELS, ORDER_STATUSES,
 } from './statuses.js';
+import { checkOrderStatusChange, followOrderRevert, recordStatusChanges } from './status-flow.js';
 import { isId, parsePage } from './validation.js';
+import { lockList } from './work-lists.js';
 
 const PAGE_SIZE = 50;
 const MAX_BULK = 1000;
@@ -83,7 +85,7 @@ async function assignOrderNumbers(client, orders) {
   return orders.map((order) => (order.orderNumber ? order : { ...order, orderNumber: numbers.shift() }));
 }
 
-// 登録した順に返す。「出荷作業中」のオーダーには、出荷日ごとの作業リストも作る
+// 登録した順に返す。「出荷作業中」のオーダーには、出荷日ごとの作業リストも作る(作業リストとの連動。status-flow.js も参照)
 export async function insertOrders(client, orders) {
   const numbered = await assignOrderNumbers(client, orders);
   const { rows } = await client.query(
@@ -135,7 +137,7 @@ export async function createOrder(pool, actor, input) {
     const created = await insertOrders(client, [
       { ...order, productName: product.name, unitPrice: product.unitPrice, status: ORDER_STATUS.ORDERED },
     ]);
-    await recordHistory(client, actor, creationEntries('order.create', created));
+    await recordHistory(client, actor, creationEntries(HISTORY_ACTION.ORDER_CREATE, created));
     return created[0];
   });
 }
@@ -195,7 +197,7 @@ export async function updateOrder(pool, actor, id, input) {
     );
     const changes = diff(before, after, FIELDS);
     if (Object.keys(changes).length > 0) {
-      await recordHistory(client, actor, [{ action: 'order.update', target: after.orderNumber, changes }]);
+      await recordHistory(client, actor, [{ action: HISTORY_ACTION.ORDER_UPDATE, target: after.orderNumber, changes }]);
     }
     return after;
   });
@@ -211,7 +213,7 @@ export async function bulkUpdateShipDate(pool, actor, items, value) {
       [orders.map((order) => order.id), shipDate],
     );
     await recordHistory(client, actor, orders.map((order) => ({
-      action: 'order.update', target: order.orderNumber, changes: { shipDate: [order.shipDate, shipDate] },
+      action: HISTORY_ACTION.ORDER_UPDATE, target: order.orderNumber, changes: { shipDate: [order.shipDate, shipDate] },
     })));
     return orders.length;
   });
@@ -226,7 +228,7 @@ async function setDeleted(pool, actor, items, deleted) {
       [orders.map((order) => order.id), deleted],
     );
     await recordHistory(client, actor, orders.map((order) => ({
-      action: deleted ? 'order.delete' : 'order.restore', target: order.orderNumber, changes: {},
+      action: deleted ? HISTORY_ACTION.ORDER_DELETE : HISTORY_ACTION.ORDER_RESTORE, target: order.orderNumber, changes: {},
     })));
     return orders.length;
   });
@@ -234,3 +236,29 @@ async function setDeleted(pool, actor, items, deleted) {
 
 export const deleteOrders = (pool, actor, items) => setDeleted(pool, actor, items, true);
 export const restoreOrders = (pool, actor, items) => setDeleted(pool, actor, items, false);
+
+// 出荷データ画面からのステータス変更(管理者のみ)。変えてよい段階と、作業リストとの連動は status-flow.js にある
+export async function changeOrderStatus(pool, actor, orderId, input) {
+  const { status, version } = input ?? {};
+  if (!ORDER_STATUSES.includes(status) || !isId(version)) throw new HttpError(400, '変更内容が正しくありません。');
+  return withTransaction(pool, async (client) => {
+    // 作業リストの操作と同じ順番(リスト → データ)で保護し、互いに待ち続けることを防ぐ
+    const { rows: [ref] } = await client.query('SELECT work_list_id FROM work_list_items WHERE order_id = $1', [orderId]);
+    if (ref) await lockList(client, ref.work_list_id);
+    const { rows: [order] } = await client.query(
+      'SELECT id, order_number, ship_date, status, version FROM orders WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
+      [orderId],
+    );
+    if (!order) throw new HttpError(404, '出荷データが見つかりません。');
+    if (order.version !== version) {
+      throw new HttpError(409, '他の人が先に変更しました。最新の内容を確認して、もう一度操作してください。');
+    }
+    checkOrderStatusChange(order.status, status);
+    await followOrderRevert(client, actor, order, status);
+    await client.query(
+      'UPDATE orders SET status = $2, version = version + 1, updated_at = now() WHERE id = $1', [orderId, status],
+    );
+    await recordStatusChanges(client, actor, [order.order_number], order.status, status);
+    return status;
+  });
+}

@@ -1,10 +1,9 @@
 import express, { Router } from 'express';
 import { importOrders, previewImport } from './order-import.js';
 import {
-  bulkUpdateShipDate, createOrder, deleteOrders, restoreOrders, searchOrders, updateOrder,
+  bulkUpdateShipDate, changeOrderStatus, createOrder, deleteOrders, restoreOrders, searchOrders, updateOrder,
 } from './orders.js';
 import { parseId } from './validation.js';
-import { changeOrderStatus } from './work-lists.js';
 
 export function createOrdersRouter(pool) {
   const router = Router();

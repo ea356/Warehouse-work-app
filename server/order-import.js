@@ -1,6 +1,6 @@
 import { CsvError, parseCsv } from './csv.js';
 import { withTransaction } from './db.js';
-import { recordHistory } from './history.js';
+import { HISTORY_ACTION, recordHistory } from './history.js';
 import { HttpError } from './http-error.js';
 import { ORDER_HEADERS, checkOrderRecord } from './order-rules.js';
 import { creationEntries, insertOrders, listProducts } from './orders.js';
@@ -75,7 +75,7 @@ export async function importOrders(pool, actor, buffer) {
       throw new HttpError(422, `${errorCount}行にエラーがあるため、1件も取り込んでいません。もう一度内容を確認してください。`);
     }
     const created = await insertOrders(client, results.map(({ order }) => order));
-    await recordHistory(client, actor, creationEntries('order.import', created));
+    await recordHistory(client, actor, creationEntries(HISTORY_ACTION.ORDER_IMPORT, created));
     return created.length;
   });
 }

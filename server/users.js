@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { withTransaction } from './db.js';
-import { diff, recordHistory } from './history.js';
+import { diff, HISTORY_ACTION, recordHistory } from './history.js';
 import { HttpError } from './http-error.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { ROLE, USER_STATUS } from './statuses.js';
@@ -148,7 +148,7 @@ export async function updateUser(pool, actor, id, input) {
     }
     const changes = diff(user, updated, ['role', 'status']);
     if (Object.keys(changes).length > 0) {
-      await recordHistory(client, actor, [{ action: 'user.update', target: user.name, changes }]);
+      await recordHistory(client, actor, [{ action: HISTORY_ACTION.USER_UPDATE, target: user.name, changes }]);
     }
     return updated;
   });

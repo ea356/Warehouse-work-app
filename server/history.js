@@ -1,5 +1,20 @@
 const PAGE_SIZE = 50;
 
+// 変更履歴の操作名(DBに保存する値)。画面の表示名は public/js/history.js にある
+export const HISTORY_ACTION = Object.freeze({
+  ORDER_CREATE: 'order.create',
+  ORDER_UPDATE: 'order.update',
+  ORDER_DELETE: 'order.delete',
+  ORDER_RESTORE: 'order.restore',
+  ORDER_IMPORT: 'order.import',
+  ORDER_STATUS: 'order.status',
+  USER_UPDATE: 'user.update',
+  WORKLIST_CREATE: 'worklist.create',
+  WORKLIST_DELETE: 'worklist.delete',
+  WORKLIST_COMPLETE: 'worklist.complete',
+  WORKLIST_UNDO: 'worklist.undo',
+});
+
 // 変更と同じトランザクションで呼び、片方だけが保存されることを防ぐ
 // entries: [{ action, target, changes }]
 export async function recordHistory(client, actor, entries) {
